@@ -1,55 +1,60 @@
 import java.math.BigDecimal;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
-// TransactionController is the CONTROLLER class (MVC).
+// TransactionController is the CONTROLLER class (MVC) for UC-2 Add Transaction.
 // The screen (View) sends the entered data here. The controller checks it,
-// creates a Transaction (Model) and keeps it.
-// Right now transactions are kept in a list in memory.
-// Later this class will call the database code (DAO) instead.
+// and then asks TransactionDAO to save it in the database.
 public class TransactionController {
 
-    private final List<Transaction> transactions = new ArrayList<>();
+    private final TransactionDAO dao = new TransactionDAO();
+    private Transaction last; // the last transaction saved by this controller
 
-    // Accepts the data from the screen.
-    // Returns null if the transaction was accepted,
-    // otherwise returns an error message to show to the user.
-    public String addTransaction(String type, BigDecimal amount,
-                                 String category, LocalDate date) {
+    // categoryId comes from the category drop-down (a Category object has the id).
+    // Returns null if the transaction was saved, otherwise an error message.
+    public String addTransaction(String type, BigDecimal amount, int categoryId,
+                                 LocalDate date, String description) {
 
-        // The controller checks again, so wrong data is never accepted
-        // even if some other screen calls this method.
         if (type == null || (!type.equals("Income") && !type.equals("Expense"))) {
             return "Transaction type must be Income or Expense.";
         }
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             return "Amount must be greater than zero.";
         }
-        if (category == null || category.trim().isEmpty()) {
+        if (categoryId <= 0) {
             return "Category is required.";
         }
         if (date == null || date.isAfter(LocalDate.now())) {
             return "Date is required and cannot be in the future.";
         }
-
-        // Create the Model object and keep it
-        Transaction t = new Transaction(type, amount, category, date);
-        transactions.add(t);
-
-        return null; // accepted
-    }
-
-    // Returns how many transactions have been accepted so far
-    public int getCount() {
-        return transactions.size();
-    }
-
-    // Returns the last accepted transaction (or null if none)
-    public Transaction getLast() {
-        if (transactions.isEmpty()) {
-            return null;
+        if (description != null && description.length() > 255) {
+            return "Description cannot be longer than 255 characters.";
         }
-        return transactions.get(transactions.size() - 1);
+
+        try {
+            Transaction t = new Transaction(0, Session.getUserId(), categoryId, type,
+                                            amount, null, date, description);
+            dao.addTransaction(t); // saves and fills in the new id
+            last = t;
+            return null; // saved
+
+        } catch (SQLException e) {
+            return "Database error: " + e.getMessage();
+        }
     }
+
+    // All transactions of the logged-in user, newest first (for the display screen)
+    public List<Transaction> getTransactions() {
+        try {
+            return dao.getByUser(Session.getUserId());
+        } catch (SQLException e) {
+            System.err.println("Could not load transactions: " + e.getMessage());
+            return new ArrayList<>();
+        }
+    }
+
+    public int getCount()         { return getTransactions().size(); }
+    public Transaction getLast()  { return last; }
 }

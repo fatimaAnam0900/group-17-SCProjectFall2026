@@ -2,16 +2,17 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 
-// SavingsGoal is the MODEL class (MVC). It only holds data.
-// Fields follow the Week 8 SavingsGoal class.
-// progress is calculated from savedAmount and targetAmount, not stored.
+
 public class SavingsGoal {
 
+    private int goalId;
+    private int userId;
     private String goalName;
     private BigDecimal targetAmount;
     private LocalDate targetDate;
     private BigDecimal savedAmount;
 
+    // Old constructor (still used by the current screens and controller)
     public SavingsGoal(String goalName, BigDecimal targetAmount,
                        LocalDate targetDate, BigDecimal savedAmount) {
         this.goalName = goalName;
@@ -20,10 +21,22 @@ public class SavingsGoal {
         this.savedAmount = savedAmount;
     }
 
+    // New constructor: used with the database
+    public SavingsGoal(int goalId, int userId, String goalName, BigDecimal targetAmount,
+                       LocalDate targetDate, BigDecimal savedAmount) {
+        this(goalName, targetAmount, targetDate, savedAmount);
+        this.goalId = goalId;
+        this.userId = userId;
+    }
+
+    public int getGoalId()              { return goalId; }
+    public int getUserId()              { return userId; }
     public String getGoalName()         { return goalName; }
     public BigDecimal getTargetAmount() { return targetAmount; }
     public LocalDate getTargetDate()    { return targetDate; }
     public BigDecimal getSavedAmount()  { return savedAmount; }
+
+    public void setGoalId(int goalId) { this.goalId = goalId; }
 
     // Progress in percent = saved / target * 100
     public BigDecimal getProgress() {

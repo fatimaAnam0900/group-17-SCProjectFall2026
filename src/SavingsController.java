@@ -1,24 +1,19 @@
 import java.math.BigDecimal;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
-// SavingsController is the CONTROLLER class (MVC) for UC-5 Add Savings Goal.
-// The screen (View) sends the entered data here. The controller checks it,
-// creates a SavingsGoal (Model) and keeps it.
-// Right now goals are kept in a list in memory.
-// Later this class will call the database code (DAO) instead.
+
 public class SavingsController {
 
-    private final List<SavingsGoal> goals = new ArrayList<>();
+    private final SavingsDAO dao = new SavingsDAO();
+    private SavingsGoal last; 
 
-    // Accepts the data from the screen.
-    // Returns null if the goal was accepted,
-    // otherwise returns an error message to show to the user.
+    
     public String addGoal(String goalName, BigDecimal targetAmount,
                           LocalDate targetDate, BigDecimal savedAmount) {
 
-        // The controller checks again, so wrong data is never accepted
         if (goalName == null || goalName.trim().isEmpty()) {
             return "Goal name is required.";
         }
@@ -41,18 +36,28 @@ public class SavingsController {
             return "Saved amount cannot be more than the target amount.";
         }
 
-        goals.add(new SavingsGoal(goalName.trim(), targetAmount, targetDate, savedAmount));
-        return null; // accepted
-    }
+        try {
+            SavingsGoal g = new SavingsGoal(0, Session.getUserId(), goalName.trim(),
+                                            targetAmount, targetDate, savedAmount);
+            dao.addGoal(g); // saves and fills in the new id
+            last = g;
+            return null; // saved
 
-    public int getCount() {
-        return goals.size();
-    }
-
-    public SavingsGoal getLast() {
-        if (goals.isEmpty()) {
-            return null;
+        } catch (SQLException e) {
+            return "Database error: " + e.getMessage();
         }
-        return goals.get(goals.size() - 1);
     }
+
+    // All goals of the logged-in user (for the display screen)
+    public List<SavingsGoal> getGoals() {
+        try {
+            return dao.getByUser(Session.getUserId());
+        } catch (SQLException e) {
+            System.err.println("Could not load savings goals: " + e.getMessage());
+            return new ArrayList<>();
+        }
+    }
+
+    public int getCount()          { return getGoals().size(); }
+    public SavingsGoal getLast()   { return last; }
 }

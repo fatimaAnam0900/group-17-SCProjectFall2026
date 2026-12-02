@@ -1,13 +1,10 @@
-import javax.swing.*; // GUI components
-import java.awt.*;   // Layouts and spacing
+import javax.swing.*; 
+import java.awt.*;   
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 
-// AddSavings creates the Add Savings Goal window (UC-5)
-// Fields come from the SavingsGoal class: goalName, targetAmount,
-// targetDate and savedAmount (progress is calculated, not typed).
-// Step 1: input checks, menu and linkage. Controller and database come later.
+
 public class AddSavings extends JFrame {
 
     private JTextField goalNameField;

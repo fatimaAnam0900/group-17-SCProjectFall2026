@@ -1,9 +1,7 @@
-import javax.swing.*; // GUI components
-import java.awt.*;   // Layouts and spacing
+import javax.swing.*;  
+import java.awt.*;   
 
-// AddCategory creates the Add Category window (UC-4)
-// Fields come from the Category class: name and type (Income / Expense).
-// Step 1: input checks, menu and linkage. Controller and database come later.
+
 public class AddCategory extends JFrame {
 
     private JTextField nameField;

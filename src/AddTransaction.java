@@ -3,18 +3,25 @@ import java.awt.*;   // Layouts and spacing
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.List;
 
-// AddTransaction creates the Add Transaction window (UC-2)
-// Step 1: input checks (validation), menu and linkage between screens.
-// Step 3 (later): the data will be sent to the controller / FinanceFacade.
+
 public class AddTransaction extends JFrame {
 
-    // Components are fields so that the methods below can read them
+
     private JRadioButton incomeButton;
     private JRadioButton expenseButton;
     private JTextField amountField;
     private JComboBox<String> categoryBox;
     private JTextField dateField;
+    private JTextField descriptionField;
+    private ButtonGroup typeGroup;
+
+    
+    private final TransactionController controller = new TransactionController();
+    private final CategoryController categoryController = new CategoryController();
+    private List<Category> shownCategories = new ArrayList<>();
 
     public AddTransaction() {
 
@@ -30,9 +37,7 @@ public class AddTransaction extends JFrame {
         setVisible(true);
     }
 
-    // ---------------------------------------------------------------
-    // MENU: File (Back to Main Menu, Clear, Exit) and Help (About)
-    // ---------------------------------------------------------------
+    
     private JMenuBar createMenuBar() {
         JMenuBar menuBar = new JMenuBar();
 
@@ -63,9 +68,8 @@ public class AddTransaction extends JFrame {
         return menuBar;
     }
 
-    // ---------------------------------------------------------------
     // FORM
-    // ---------------------------------------------------------------
+    
     private JPanel createFormPanel() {
         JPanel formPanel = new JPanel(new GridBagLayout());
         GridBagConstraints gbc = new GridBagConstraints();
@@ -79,11 +83,15 @@ public class AddTransaction extends JFrame {
         JPanel typePanel = new JPanel();
         incomeButton = new JRadioButton("Income");
         expenseButton = new JRadioButton("Expense");
-        ButtonGroup typeGroup = new ButtonGroup();
+        typeGroup = new ButtonGroup();
         typeGroup.add(incomeButton);
         typeGroup.add(expenseButton);
         typePanel.add(incomeButton);
         typePanel.add(expenseButton);
+
+        // The drop-down shows only the categories of the chosen type (from the database)
+        incomeButton.addActionListener(e -> loadCategories("Income"));
+        expenseButton.addActionListener(e -> loadCategories("Expense"));
         gbc.gridx = 1;
         formPanel.add(typePanel, gbc);
 
@@ -97,26 +105,32 @@ public class AddTransaction extends JFrame {
         // Row 2: category
         gbc.gridx = 0; gbc.gridy = 2;
         formPanel.add(new JLabel("Category:"), gbc);
-        categoryBox = new JComboBox<>(new String[] {
-            "-- Select Category --", "Food", "Bills", "Rent", "Transport", "Salary", "Other"
-        });
+        categoryBox = new JComboBox<>();
+        loadCategories(null); 
         gbc.gridx = 1;
         formPanel.add(categoryBox, gbc);
 
-        // Row 3: date (pre-filled with today to help the user)
+        // Row 3: date 
         gbc.gridx = 0; gbc.gridy = 3;
         formPanel.add(new JLabel("Date (yyyy-mm-dd):"), gbc);
         dateField = new JTextField(LocalDate.now().toString(), 20);
         gbc.gridx = 1;
         formPanel.add(dateField, gbc);
 
-        // Row 4: buttons
+        // Row 4: description (optional)
+        gbc.gridx = 0; gbc.gridy = 4;
+        formPanel.add(new JLabel("Description (optional):"), gbc);
+        descriptionField = new JTextField(20);
+        gbc.gridx = 1;
+        formPanel.add(descriptionField, gbc);
+
+        // Row 5: buttons
         JPanel buttonPanel = new JPanel();
         JButton submitButton = new JButton("Submit");
         JButton backButton = new JButton("Back");
         buttonPanel.add(submitButton);
         buttonPanel.add(backButton);
-        gbc.gridx = 1; gbc.gridy = 4;
+        gbc.gridx = 1; gbc.gridy = 5;
         gbc.anchor = GridBagConstraints.CENTER;
         formPanel.add(buttonPanel, gbc);
 
@@ -126,9 +140,8 @@ public class AddTransaction extends JFrame {
         return formPanel;
     }
 
-    // ---------------------------------------------------------------
+    
     // SUBMIT: check the input, show an error or accept the data
-    // ---------------------------------------------------------------
     private void onSubmit() {
         String error = validateInput(); // null means everything is valid
 
@@ -138,19 +151,32 @@ public class AddTransaction extends JFrame {
             return;
         }
 
-        // Valid data. In Step 3 this is where the controller will be called.
+        // Valid data: send it to the controller, which saves it in the database
         String type = incomeButton.isSelected() ? "Income" : "Expense";
         BigDecimal amount = new BigDecimal(amountField.getText().trim());
-        String category = (String) categoryBox.getSelectedItem();
+        Category category = shownCategories.get(categoryBox.getSelectedIndex() - 1);
         LocalDate date = LocalDate.parse(dateField.getText().trim());
+        String description = descriptionField.getText().trim();
+        if (description.isEmpty()) {
+            description = null;
+        }
+
+        String controllerError = controller.addTransaction(
+            type, amount, category.getCategoryId(), date, description);
+
+        if (controllerError != null) {
+            JOptionPane.showMessageDialog(this, controllerError,
+                "Transaction Rejected", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
 
         JOptionPane.showMessageDialog(this,
-            "Transaction accepted:\n" + type + " | " + amount + " | "
-            + category + " | " + date);
+            "Transaction saved to the database:\n" + type + " | " + amount + " | "
+            + category.getName() + " | " + date);
+        clearForm();
     }
 
-    // Returns an error message, or null if the input is valid.
-    // Each check matches an alternative flow of UC-2 in the SRS.
+    
     private String validateInput() {
 
         // A4: transaction type must be chosen
@@ -176,7 +202,7 @@ public class AddTransaction extends JFrame {
         }
 
         // A2: a category must be selected (index 0 is the placeholder)
-        if (categoryBox.getSelectedIndex() == 0) {
+        if (categoryBox.getSelectedIndex() <= 0) {
             return "Please select a category.";
         }
 
@@ -194,16 +220,35 @@ public class AddTransaction extends JFrame {
             return "Invalid date. Please use the format yyyy-mm-dd (e.g. 2026-11-24).";
         }
 
+        // Description is optional, but must fit the database column (255)
+        if (descriptionField.getText().trim().length() > 255) {
+            return "Description cannot be longer than 255 characters.";
+        }
+
         return null; // all checks passed
+    }
+
+    
+    private void loadCategories(String type) {
+        categoryBox.removeAllItems();
+        categoryBox.addItem("-- Select Category --");
+        shownCategories = new ArrayList<>();
+        if (type != null) {
+            shownCategories = categoryController.getCategories(type);
+            for (Category c : shownCategories) {
+                categoryBox.addItem(c.getName());
+            }
+        }
+        categoryBox.setSelectedIndex(0);
     }
 
     // Resets every field
     private void clearForm() {
-        incomeButton.setSelected(false);
-        expenseButton.setSelected(false);
+        typeGroup.clearSelection();
         amountField.setText("");
-        categoryBox.setSelectedIndex(0);
+        descriptionField.setText("");
         dateField.setText(LocalDate.now().toString());
+        loadCategories(null);
     }
 
     // LINKAGE: closes this screen and opens the screen shown after login
